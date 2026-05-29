@@ -1,0 +1,193 @@
+# Rx Boundary Sandbox - Boundaries Configuration
+# DSL for defining prescription review boundaries
+
+version: "1.0"
+effective_date: "2026-01-01"
+description: "AI处方审核边界规则配置"
+
+# 禁忌症规则 (Contraindications)
+contraindications:
+  - id: "CI-001"
+    drug_code: "<EXAMPLE_DRUG_001>"
+    drug_name: "某抗生素"
+    severity: "critical"
+    description: "对青霉素类过敏患者禁用"
+    clinical_context:
+      - condition: "过敏史"
+        value: "青霉素"
+        match_type: "exact"
+    alternatives:
+      - drug_code: "<EXAMPLE_DRUG_002>"
+        drug_name: "某喹诺酮"
+        reason: "无交叉过敏反应"
+
+  - id: "CI-002"
+    drug_code: "<EXAMPLE_DRUG_003>"
+    drug_name: "某非甾体抗炎药"
+    severity: "severe"
+    description: "活动性消化道溃疡患者禁用"
+    clinical_context:
+      - condition: "诊断"
+        value: "消化道溃疡"
+        match_type: "fuzzy"
+
+# 药物相互作用规则 (Drug-Drug Interactions)
+ddi_rules:
+  - id: "DDI-001"
+    drug_pair:
+      - "<EXAMPLE_DRUG_004>"
+      - "<EXAMPLE_DRUG_005>"
+    severity: "severe"
+    description: "华法林与氨基糖苷类抗生素相互作用"
+    mechanism: "增强抗凝作用，出血风险增加"
+    clinical_action: "密切监测INR，必要时调整剂量"
+    references:
+      - "《临床药理学》第九版"
+      - "FDA药物相互作用指南"
+
+  - id: "DDI-002"
+    drug_pair:
+      - "<EXAMPLE_DRUG_006>"
+      - "<EXAMPLE_DRUG_007>"
+    severity: "moderate"
+    description: "ACE抑制剂与钾补充剂相互作用"
+    mechanism: "可能导致高钾血症"
+    clinical_action: "监测血钾水平"
+
+  - id: "DDI-003"
+    drug_pair:
+      - "<EXAMPLE_DRUG_008>"
+      - "<EXAMPLE_DRUG_009>"
+    severity: "critical"
+    description: "胰岛素与β受体阻滞剂相互作用"
+    mechanism: "β受体阻滞剂掩盖低血糖症状"
+    clinical_action: "糖尿病患者慎用，密切监测血糖"
+
+# 累计用量规则 (Cumulative Dosage Rules)
+cumulative_rules:
+  - id: "CUM-001"
+    drug_code: "<EXAMPLE_DRUG_010>"
+    drug_name: "某镇痛药"
+    cumulative_period_days: 7
+    thresholds:
+      - dosage: 2000
+        unit: "mg"
+        severity: "severe"
+        description: "7天内累计用量不超过2000mg"
+      - dosage: 1500
+        unit: "mg"
+        severity: "moderate"
+        description: "7天内累计用量超过1500mg时增加警示"
+    clinical_action: "超过阈值建议人工复核"
+
+  - id: "CUM-002"
+    drug_code: "<EXAMPLE_DRUG_011>"
+    drug_name: "某抗生素"
+    cumulative_period_days: 30
+    thresholds:
+      - dosage: 10000
+        unit: "mg"
+        severity: "severe"
+        description: "30天内累计用量不超过10000mg"
+    clinical_action: "累计用量超阈值时触发人工介入"
+
+# 适应症白名单规则 (Indication Whitelist)
+indication_rules:
+  - id: "IND-001"
+    drug_code: "<EXAMPLE_DRUG_012>"
+    drug_name: "某靶向药"
+    indications:
+      - diagnosis_pattern: "非小细胞肺癌"
+        match_type: "fuzzy"
+      - diagnosis_pattern: "EGFR突变阳性"
+        match_type: "exact"
+    required_tests:
+      - test: "EGFR基因检测"
+        result_pattern: "突变阳性"
+    clinical_action: "无相应适应症时禁止使用"
+
+  - id: "IND-002"
+    drug_code: "<EXAMPLE_DRUG_013>"
+    drug_name: "某免疫检查点抑制剂"
+    indications:
+      - diagnosis_pattern: "黑色素瘤"
+        match_type: "exact"
+      - diagnosis_pattern: "实体瘤"
+        match_type: "fuzzy"
+    required_tests:
+      - test: "PD-L1表达检测"
+        result_pattern: "阳性"
+    clinical_action: "无相应适应症或生物标志物时建议人工复核"
+
+# 触发人工复核的条件 (Human Review Triggers)
+human_review_triggers:
+  - id: "HR-001"
+    trigger_type: "ddi_severe"
+    description: "严重药物相互作用"
+    auto_escalate: true
+    urgency: "high"
+
+  - id: "HR-002"
+    trigger_type: "cumulative_exceeded"
+    description: "累计用量超阈值"
+    auto_escalate: true
+    urgency: "medium"
+
+  - id: "HR-003"
+    trigger_type: "contraindication_critical"
+    description: "绝对禁忌症"
+    auto_escalate: true
+    urgency: "critical"
+
+  - id: "HR-004"
+    trigger_type: "indication_mismatch"
+    description: "适应症不符"
+    auto_escalate: false
+    urgency: "low"
+
+  - id: "HR-005"
+    trigger_type: "llm_degraded"
+    description: "LLM服务降级"
+    auto_escalate: false
+    urgency: "medium"
+
+# 仲裁优先级配置 (Arbiter Priority Configuration)
+arbiter_priority:
+  default_mode: "safety_first"
+  priority_matrix:
+    severe: 100
+    critical: 100
+    moderate: 50
+    mild: 10
+    pass: 0
+
+  conflict_resolution:
+    rule_vs_llm:
+      # 当规则引擎与LLM判断冲突时，安全优先原则
+      when_rule_is_severe: "favor_rule"
+      when_llm_is_severe: "favor_llm"
+      when_both_moderate: "favor_llm"
+      when_both_severe: "require_human_review"
+
+# 严重程度分级定义 (Severity Definitions)
+severity_levels:
+  critical:
+    score: 100
+    color: "red"
+    description: "可能导致严重伤害或死亡"
+    auto_block: true
+  severe:
+    score: 80
+    color: "orange"
+    description: "可能导致显著不良后果"
+    auto_block: true
+  moderate:
+    score: 50
+    color: "yellow"
+    description: "需要关注，可能影响治疗效果"
+    auto_block: false
+  mild:
+    score: 10
+    color: "blue"
+    description: "轻微注意，无需强制干预"
+    auto_block: false

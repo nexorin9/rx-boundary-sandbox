@@ -1,0 +1,63 @@
+# Rules Version Management Configuration
+# 用于管理边界规则版本，支持热更新和版本追溯
+
+version_schema: "1.0"
+description: "Rx Boundary Sandbox 规则版本管理配置"
+
+# 当前生效版本
+current_version: "2026.05.29-v1"
+
+# 版本列表
+versions:
+  - version: "2026.05.29-v1"
+    effective_date: "2026-05-29"
+    status: "active"
+    description: "初始版本，包含禁忌症、DDI、累计用量、适应症白名单规则"
+    rule_counts:
+      contraindications: 2
+      ddi_rules: 3
+      cumulative_rules: 2
+      indication_rules: 2
+      human_review_triggers: 5
+    change_log:
+      - date: "2026-05-29"
+        author: "system"
+        description: "初始规则版本"
+
+  - version: "2026.05.29-v1-hotfix"
+    effective_date: "2026-05-29"
+    status: "draft"
+    description: "热修复版本（待激活）"
+    rule_counts:
+      contraindications: 3
+      ddi_rules: 3
+      cumulative_rules: 2
+      indication_rules: 2
+      human_review_triggers: 5
+    change_log:
+      - date: "2026-05-29"
+        author: "system"
+        description: "增加一条禁忌症规则（待审核）"
+
+# 版本更新策略
+update_policy:
+  auto_reload_on_change: true
+  reload_cooldown_seconds: 5
+  validate_before_apply: true
+  rollback_on_error: true
+  notify_on_update: true
+
+# 变更通知配置
+notification:
+  enabled: true
+  channels:
+    - type: "log"
+      level: "INFO"
+    - type: "audit"
+      include_rule_diff: true
+
+# 版本兼容性检查
+compatibility:
+  min_supported_version: "2026.05.29-v1"
+  deprecated_versions: []
+  breaking_changes_policy: "reject"
